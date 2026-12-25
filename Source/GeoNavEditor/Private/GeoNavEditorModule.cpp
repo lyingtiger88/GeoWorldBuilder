@@ -1,8 +1,0 @@
-#include "Modules/ModuleManager.h"
-#include "ToolMenus.h"
-#include "Widgets/Docking/SDockTab.h"
-#include "Framework/Docking/TabManager.h"
-#include "GeoNavMapWindow.h"
-static const FName GeoNavTabName("GeoNavMapEditor");
-class FGeoNavEditorModule final:public IModuleInterface{public:void StartupModule()override{FGlobalTabmanager::Get()->RegisterNomadTabSpawner(GeoNavTabName,FOnSpawnTab::CreateRaw(this,&FGeoNavEditorModule::SpawnTab)).SetDisplayName(FText::FromString(TEXT("GeoNav"))).SetMenuType(ETabSpawnerMenuType::Hidden);UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this,&FGeoNavEditorModule::RegisterMenus));}void ShutdownModule()override{UToolMenus::UnRegisterStartupCallback(this);UToolMenus::UnregisterOwner(this);FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(GeoNavTabName);}private:TSharedRef<SDockTab> SpawnTab(const FSpawnTabArgs&){return SNew(SDockTab).TabRole(ETabRole::NomadTab)[SNew(SGeoNavMapWindow)];}void RegisterMenus(){FToolMenuOwnerScoped Owner(this);UToolMenu* Menu=UToolMenus::Get()->ExtendMenu("LevelEditor.MainMenu.Window");FToolMenuSection& Section=Menu->FindOrAddSection("WindowLayout");Section.AddMenuEntry("OpenGeoNav",FText::FromString(TEXT("GeoNav Map Editor")),FText::FromString(TEXT("Select a geographic region and configure geospatial layers.")),FSlateIcon(),FUIAction(FExecuteAction::CreateLambda([]{FGlobalTabmanager::Get()->TryInvokeTab(GeoNavTabName);})));}};
-IMPLEMENT_MODULE(FGeoNavEditorModule,GeoNavEditor)

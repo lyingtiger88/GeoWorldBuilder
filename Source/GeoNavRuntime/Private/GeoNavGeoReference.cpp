@@ -1,5 +1,77 @@
 #include "GeoNavGeoReference.h"
-namespace { constexpr double A=6378137.0; constexpr double F=1.0/298.257223563; constexpr double E2=F*(2.0-F); FVector3d ToEcef(const FGeoNavCoordinate&C){double P=FMath::DegreesToRadians(C.Latitude),L=FMath::DegreesToRadians(C.Longitude),S=FMath::Sin(P),N=A/FMath::Sqrt(1-E2*S*S);return FVector3d((N+C.AltitudeMeters)*FMath::Cos(P)*FMath::Cos(L),(N+C.AltitudeMeters)*FMath::Cos(P)*FMath::Sin(L),(N*(1-E2)+C.AltitudeMeters)*S);} FGeoNavCoordinate FromEcef(const FVector3d&P){FGeoNavCoordinate R;double L=FMath::Atan2(P.Y,P.X),Q=FMath::Sqrt(P.X*P.X+P.Y*P.Y),B=FMath::Atan2(P.Z,Q*(1-E2)),H=0;for(int I=0;I<8;++I){double S=FMath::Sin(B),N=A/FMath::Sqrt(1-E2*S*S);H=Q/FMath::Max(FMath::Cos(B),1.e-12)-N;B=FMath::Atan2(P.Z,Q*(1-E2*N/(N+H)));}R.Latitude=FMath::RadiansToDegrees(B);R.Longitude=FMath::RadiansToDegrees(L);R.AltitudeMeters=H;return R;} }
-bool UGeoNavGeoReference::IsOriginValid()const{return FMath::IsFinite(Origin.Latitude)&&FMath::IsFinite(Origin.Longitude)&&Origin.Latitude>=-90&&Origin.Latitude<=90&&Origin.Longitude>=-180&&Origin.Longitude<=180;}
-FVector UGeoNavGeoReference::GeodeticToWorld(const FGeoNavCoordinate&C)const{if(!IsOriginValid()||!FMath::IsFinite(C.Latitude)||!FMath::IsFinite(C.Longitude)||C.Latitude< -90||C.Latitude>90||C.Longitude< -180||C.Longitude>180)return FVector::ZeroVector;FVector3d D=ToEcef(C)-ToEcef(Origin);double P=FMath::DegreesToRadians(Origin.Latitude),L=FMath::DegreesToRadians(Origin.Longitude),SP=FMath::Sin(P),CP=FMath::Cos(P),SL=FMath::Sin(L),CL=FMath::Cos(L);double East=-SL*D.X+CL*D.Y,North=-SP*CL*D.X-SP*SL*D.Y+CP*D.Z,Up=CP*CL*D.X+CP*SL*D.Y+SP*D.Z;return FVector(East*100,North*100,Up*100);}
-FGeoNavCoordinate UGeoNavGeoReference::WorldToGeodetic(const FVector&W)const{if(!IsOriginValid())return FGeoNavCoordinate();double E=W.X/100,N=W.Y/100,U=W.Z/100,P=FMath::DegreesToRadians(Origin.Latitude),L=FMath::DegreesToRadians(Origin.Longitude),SP=FMath::Sin(P),CP=FMath::Cos(P),SL=FMath::Sin(L),CL=FMath::Cos(L);FVector3d D(-SL*E-SP*CL*N+CP*CL*U,CL*E-SP*SL*N+CP*SL*U,CP*N+SP*U);return FromEcef(ToEcef(Origin)+D);}
+
+namespace GeoNavWGS84
+{
+    constexpr double A = 6378137.0;
+    constexpr double E2 = 6.69437999014e-3;
+    constexpr double DegreesToRadians = PI / 180.0;
+
+    FVector ToECEF(const FGeoNavGeoCoordinate& C)
+    {
+        const double Lat = C.Latitude * DegreesToRadians;
+        const double Lon = C.Longitude * DegreesToRadians;
+        const double SinLat = FMath::Sin(Lat);
+        const double CosLat = FMath::Cos(Lat);
+        const double N = A / FMath::Sqrt(1.0 - E2 * SinLat * SinLat);
+        return FVector(
+            (N + C.AltitudeMeters) * CosLat * FMath::Cos(Lon),
+            (N + C.AltitudeMeters) * CosLat * FMath::Sin(Lon),
+            (N * (1.0 - E2) + C.AltitudeMeters) * SinLat);
+    }
+}
+
+bool UGeoNavGeoReference::IsValidCoordinate(const FGeoNavGeoCoordinate& C)
+{
+    return FMath::IsFinite(C.Latitude) && FMath::IsFinite(C.Longitude) &&
+        FMath::IsFinite(C.AltitudeMeters) && C.Latitude >= -90.0 && C.Latitude <= 90.0 &&
+        C.Longitude >= -180.0 && C.Longitude <= 180.0;
+}
+
+FVector UGeoNavGeoReference::GeographicToLocalENU(const FGeoNavGeoCoordinate& C, const FGeoNavGeoCoordinate& Origin)
+{
+    if (!IsValidCoordinate(C) || !IsValidCoordinate(Origin)) return FVector::ZeroVector;
+
+    const FVector Delta = GeoNavWGS84::ToECEF(C) - GeoNavWGS84::ToECEF(Origin);
+    const double Lat = Origin.Latitude * GeoNavWGS84::DegreesToRadians;
+    const double Lon = Origin.Longitude * GeoNavWGS84::DegreesToRadians;
+    const double SinLat = FMath::Sin(Lat), CosLat = FMath::Cos(Lat);
+    const double SinLon = FMath::Sin(Lon), CosLon = FMath::Cos(Lon);
+
+    const double East = -SinLon * Delta.X + CosLon * Delta.Y;
+    const double North = -SinLat * CosLon * Delta.X - SinLat * SinLon * Delta.Y + CosLat * Delta.Z;
+    const double Up = CosLat * CosLon * Delta.X + CosLat * SinLon * Delta.Y + SinLat * Delta.Z;
+    return FVector(East, North, Up);
+}
+
+FGeoNavGeoCoordinate UGeoNavGeoReference::LocalENUToGeographic(const FVector& ENU, const FGeoNavGeoCoordinate& Origin)
+{
+    FGeoNavGeoCoordinate Result = Origin;
+    if (!IsValidCoordinate(Origin)) return Result;
+
+    // Iterative inverse of the local tangent-plane transform; adequate for local project extents.
+    const double Lat0 = Origin.Latitude * GeoNavWGS84::DegreesToRadians;
+    const double Lon0 = Origin.Longitude * GeoNavWGS84::DegreesToRadians;
+    const double SinLat = FMath::Sin(Lat0), CosLat = FMath::Cos(Lat0);
+    const double SinLon = FMath::Sin(Lon0), CosLon = FMath::Cos(Lon0);
+    const FVector ECEFDelta(
+        -SinLon * ENU.X - SinLat * CosLon * ENU.Y + CosLat * CosLon * ENU.Z,
+         CosLon * ENU.X - SinLat * SinLon * ENU.Y + CosLat * SinLon * ENU.Z,
+         CosLat * ENU.Y + SinLat * ENU.Z);
+    const FVector P = GeoNavWGS84::ToECEF(Origin) + ECEFDelta;
+
+    const double Lon = FMath::Atan2(P.Y, P.X);
+    const double Rho = FMath::Sqrt(P.X * P.X + P.Y * P.Y);
+    double Lat = FMath::Atan2(P.Z, Rho * (1.0 - GeoNavWGS84::E2));
+    double Alt = 0.0;
+    for (int32 I = 0; I < 8; ++I)
+    {
+        const double S = FMath::Sin(Lat);
+        const double N = GeoNavWGS84::A / FMath::Sqrt(1.0 - GeoNavWGS84::E2 * S * S);
+        Alt = Rho / FMath::Max(FMath::Cos(Lat), 1.e-12) - N;
+        Lat = FMath::Atan2(P.Z, Rho * (1.0 - GeoNavWGS84::E2 * N / (N + Alt)));
+    }
+    Result.Latitude = FMath::RadiansToDegrees(Lat);
+    Result.Longitude = FMath::RadiansToDegrees(Lon);
+    Result.AltitudeMeters = Alt;
+    return Result;
+}

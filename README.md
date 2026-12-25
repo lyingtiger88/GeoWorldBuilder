@@ -1,26 +1,29 @@
 # GeoNav Unreal Plugin (UE 5.8)
 
-Isolated Unreal plugin development line for the GeoNav geospatial platform.
+GeoNav is an Unreal Engine 5.8 geospatial plugin. It shares this repository with the Android app but has an isolated source tree and branch/build workflow.
 
-## Implemented foundation
-- Window > GeoNav Map Editor tab.
-- Embedded Leaflet map with OpenStreetMap raster tiles and attribution (internet required).
-- Place search through Leaflet Control Geocoder.
-- Rectangle and polygon drawing; WGS84 bounds and exact GeoJSON geometry are passed from browser JavaScript to Unreal through the UE WebBrowser UObject bridge.
-- Independent layer checkboxes: buildings, roads, sidewalks, terrain/elevation, forests, vegetation, water, parks, bridges, tunnels, places and address labels.
-- Advanced checkboxes for LOD/HLOD, World Partition preparation, PCG vegetation, offline packaging, incremental updates, manual override preservation, source metadata, estimated values, cost preview, vehicle/pedestrian/bicycle navigation graphs and Editor GPS simulation.
-- WGS84 geodetic <-> local East-North-Up conversion in Unreal centimeters.
-- Provider contract and provenance model.
-- Automation test source for coordinate round-trip validation.
-- Polygon-scoped OpenStreetMap import through the Overpass API, with source attribution and raw feature data saved under `Saved/GeoNav/Imports/`.\n- GitHub Actions UE 5.8 Win64 plugin packaging workflow (self-hosted Windows runner).
+## Modules
+- **GeoNavRuntime**: WGS84 coordinate validation, ECEF/ENU conversion, import selection models, and asynchronous OpenStreetMap Overpass HTTP client.
+- **GeoNavEditor**: Tools menu entry, Slate area/layer selection window, live Overpass download action, HTTP result reporting, and download log output.
 
-## Install
-Copy the plugin folder into `YourProject/Plugins/GeoNav/`, enable it, regenerate project files and build the Editor target with UE 5.8. Open **Window > GeoNav Map Editor**.
+## Current working workflow
+1. Open **Tools > GeoNav Map & Import** in Unreal Editor.
+2. Enter southwest and northeast WGS84 coordinates as `latitude, longitude`.
+3. Select the OSM layers to request. Terrain is disabled by default because Overpass does not provide elevation rasters.
+4. Choose **دریافت داده از OpenStreetMap**.
+5. The panel reports HTTP status, returned element count, category counts, response bytes, elapsed time, and the saved JSON path.
+6. Raw OSM JSON is saved under `<Project>/Saved/GeoNav/Downloads/`.
 
-## Current functional boundary
-The map, place search, area drawing, GeoJSON selection bridge, checkbox state and coordinate transform are implemented in source. Advanced option checkboxes currently record configuration choices in the editor widget; their processing systems are not connected yet.
+Provider endpoint: `https://overpass-api.de/api/interpreter`. This is vector feature data, not raster/satellite imagery. Overpass availability and rate limits depend on the public service. Keep requested areas small and avoid repeated bulk requests.
 
-The **Prepare Import** action currently validates the selection and configuration only. No OSM/DEM download, feature parsing, mesh or Landscape generation, GPS device integration, routing, offline package creation, incremental update or LOD generation is claimed as operational. The plugin has not yet been compiled in a real UE 5.8 installation.
+## Explicit implementation boundaries
+Implemented: plugin descriptor, Runtime/Editor modules, WGS84 validation and ECEF/ENU conversion, area/layer selection, asynchronous Overpass POST request, HTTP/progress metrics, JSON validation and element/category counts, and raw response persistence.
 
-## Data integrity
-Preserve original WGS84 geometry, source IDs, license, timestamp, quality and vertical datum. Keep measured and estimated values separate. The exact polygon GeoJSON is authoritative; its bounding box is only a query accelerator. Never fabricate missing sidewalks, building heights or terrain values.
+Not implemented yet: interactive basemap viewport, address search, graphical polygon drawing, DEM/elevation download, conversion of downloaded OSM geometries into Unreal meshes/splines/actors, editable generated-world persistence, offline tile cache, World Partition streaming, GPS, and routing. A successful provider download is not yet a completed Unreal world import.
+
+## Coordinate convention
+- Geographic input: WGS84 latitude/longitude in decimal degrees.
+- Altitude: WGS84 ellipsoidal height in metres.
+- Local frame: East, North, Up in metres.
+- Convert ENU metres to Unreal centimetres at the integration boundary (multiply by 100).
+- Vertical datum conversion is not automatic. Terrain sources must declare their vertical datum before combining elevations.
