@@ -1,0 +1,8 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GeoNavTypes.generated.h"
+UENUM(BlueprintType) enum class EGeoNavLayer:uint8 { Buildings, Roads, Sidewalks, Terrain, Forests, Vegetation, Water, Parks, Bridges, Tunnels, Places, Addresses };
+UENUM(BlueprintType) enum class EGeoNavDetailLevel:uint8 { Low, Medium, High, Ultra };
+USTRUCT(BlueprintType) struct GEONAVRUNTIME_API FGeoNavCoordinate { GENERATED_BODY() UPROPERTY(EditAnywhere,BlueprintReadWrite) double Latitude=0; UPROPERTY(EditAnywhere,BlueprintReadWrite) double Longitude=0; UPROPERTY(EditAnywhere,BlueprintReadWrite) double AltitudeMeters=0; };
+USTRUCT(BlueprintType) struct GEONAVRUNTIME_API FGeoNavBounds { GENERATED_BODY() UPROPERTY(EditAnywhere,BlueprintReadWrite) double West=0; UPROPERTY(EditAnywhere,BlueprintReadWrite) double South=0; UPROPERTY(EditAnywhere,BlueprintReadWrite) double East=0; UPROPERTY(EditAnywhere,BlueprintReadWrite) double North=0; bool IsValid()const{return West>=-180&&East<=180&&South>=-90&&North<=90&&West<East&&South<North;} double GetApproximateAreaSquareKilometers()const{if(!IsValid())return 0;const double Mid=FMath::DegreesToRadians((South+North)*0.5);return FMath::Abs((East-West)*111.320*FMath::Cos(Mid)*(North-South)*110.574);} };
+USTRUCT(BlueprintType) struct GEONAVRUNTIME_API FGeoNavLayerOptions { GENERATED_BODY() UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bEnabled=false; UPROPERTY(EditAnywhere,BlueprintReadWrite) EGeoNavDetailLevel DetailLevel=EGeoNavDetailLevel::Medium; UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bKeepSourceAttributes=true; UPROPERTY(EditAnywhere,BlueprintReadWrite) bool bAllowEstimatedValues=false; };

@@ -1,0 +1,38 @@
+name: GeoNav UE Plugin Structure
+
+on:
+  push:
+    branches: [unreal-plugin-ue5.8]
+  pull_request:
+    branches: [unreal-plugin-ue5.8]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate plugin descriptor and source layout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $plugin = Get-Content "GeoNav.uplugin" -Raw | ConvertFrom-Json
+          if ($plugin.Modules.Count -ne 2) { throw "Expected Runtime and Editor modules." }
+          foreach ($module in @("GeoNavRuntime", "GeoNavEditor")) {
+            if (-not (Test-Path "Source/$module/$module.Build.cs")) { throw "Missing module rules: $module" }
+          }
+          $required = @(
+            "Source/GeoNavRuntime/Public/GeoNavGeoReference.h",
+            "Source/GeoNavRuntime/Private/GeoNavGeoReference.cpp",
+            "Source/GeoNavRuntime/Private/Tests/GeoNavGeoReferenceTests.cpp",
+            "Source/GeoNavEditor/Private/GeoNavMapBridge.h",
+            "Source/GeoNavEditor/Private/GeoNavMapWindow.cpp",
+            "Source/GeoNavEditor/Private/GeoNavEditorModule.cpp"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) { throw "Missing source: $path" }
+          }
+          if (-not ($plugin.Plugins | Where-Object { $_.Name -eq "WebBrowser" -and $_.Enabled })) {
+            throw "WebBrowser plugin dependency is not enabled."
+          }
+          Write-Host "GeoNav UE 5.8 plugin structure validation passed."
