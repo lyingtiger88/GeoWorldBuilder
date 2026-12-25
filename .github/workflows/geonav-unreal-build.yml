@@ -3,7 +3,7 @@ name: GeoNav Unreal Engine 5.8 Plugin Build
 on:
   push:
     branches:
-      - feature/unreal-osm-import-pipeline
+      - main
     paths:
       - "GeoNav.uplugin"
       - "Source/**"
