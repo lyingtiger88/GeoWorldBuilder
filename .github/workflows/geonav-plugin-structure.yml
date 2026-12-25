@@ -2,7 +2,7 @@ name: GeoNav UE Plugin Structure
 
 on:
   push:
-    branches: [unreal-plugin-ue5.8]
+    branches: [main]
   pull_request:
     branches: [unreal-plugin-ue5.8]
   workflow_dispatch:
