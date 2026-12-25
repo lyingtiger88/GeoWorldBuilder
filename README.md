@@ -12,7 +12,7 @@ Isolated Unreal plugin development line for the GeoNav geospatial platform.
 - WGS84 geodetic <-> local East-North-Up conversion in Unreal centimeters.
 - Provider contract and provenance model.
 - Automation test source for coordinate round-trip validation.
-- Polygon-scoped OpenStreetMap import through the Overpass API, with source attribution and raw feature data saved under `Saved/GeoNav/Imports/`.\n- GitHub Actions UE 5.8 Win64 plugin packaging workflow (self-hosted Windows runner).
+- GitHub Actions structural validation workflow.
 
 ## Install
 Copy the plugin folder into `YourProject/Plugins/GeoNav/`, enable it, regenerate project files and build the Editor target with UE 5.8. Open **Window > GeoNav Map Editor**.

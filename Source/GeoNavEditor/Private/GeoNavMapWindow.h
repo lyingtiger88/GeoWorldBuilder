@@ -25,5 +25,4 @@ private:
  TSharedPtr<SWebBrowser> MapBrowser;
  UGeoNavMapBridge* MapBridge=nullptr;
  FText StatusText;
- bool bImportInProgress=false;
 };

@@ -1,7 +1,5 @@
 #include "GeoNavMapWindow.h"
 #include "GeoNavMapBridge.h"
-#include "GeoNavOSMImporter.h"
-#include "Async/Async.h"
 #include "SWebBrowser.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -82,24 +80,6 @@ void SGeoNavMapWindow::SetGeometry(const FString& GeoJson){SelectedGeometryGeoJs
 FText SGeoNavMapWindow::GetBoundsText()const{if(!SelectedBounds.IsValid())return LOCTEXT("NoSelection","No area selected.");return FText::FromString(FString::Printf(TEXT("W %.6f | S %.6f\nE %.6f | N %.6f"),SelectedBounds.West,SelectedBounds.South,SelectedBounds.East,SelectedBounds.North));}
 FText SGeoNavMapWindow::GetAreaText()const{return FText::FromString(FString::Printf(TEXT("Approx. bounds area: %.3f km²"),SelectedBounds.GetApproximateAreaSquareKilometers()));}
 FText SGeoNavMapWindow::GetStatusText()const{return StatusText;}
-FReply SGeoNavMapWindow::HandleImport(){
- if(bImportInProgress){StatusText=LOCTEXT("ImportRunning","An OSM import is already running.");return FReply::Handled();}
- if(!SelectedBounds.IsValid()||SelectedGeometryGeoJson.IsEmpty()){StatusText=LOCTEXT("NeedArea","Draw a valid rectangle or polygon on the map first.");return FReply::Handled();}
- TArray<EGeoNavLayer> SelectedLayers;
- for(const auto& Pair:LayerSelections)if(Pair.Value)SelectedLayers.Add(Pair.Key);
- if(SelectedLayers.IsEmpty()){StatusText=LOCTEXT("NeedLayers","Select at least one data layer.");return FReply::Handled();}
- bImportInProgress=true;
- StatusText=LOCTEXT("DownloadingOSM","Requesting selected OpenStreetMap features for the drawn polygon...");
- TWeakPtr<SGeoNavMapWindow> WeakThis=StaticCastSharedRef<SGeoNavMapWindow>(AsShared());
- FGeoNavOSMImporter::ImportPolygon(SelectedGeometryGeoJson,SelectedLayers,[WeakThis](bool, int32, const FString& Message){
-  AsyncTask(ENamedThreads::GameThread,[WeakThis,Message](){
-   if(TSharedPtr<SGeoNavMapWindow> Pinned=WeakThis.Pin()){
-    Pinned->bImportInProgress=false;
-    Pinned->StatusText=FText::FromString(Message);
-   }
-  });
- });
- return FReply::Handled();
-}
+FReply SGeoNavMapWindow::HandleImport(){if(!SelectedBounds.IsValid()||SelectedGeometryGeoJson.IsEmpty()){StatusText=LOCTEXT("NeedArea","Draw a valid rectangle or polygon on the map first.");return FReply::Handled();}int32 LayerCount=0,OptionCount=0;for(const auto& Pair:LayerSelections)if(Pair.Value)++LayerCount;for(const auto& Pair:FeatureSelections)if(Pair.Value)++OptionCount;if(!LayerCount){StatusText=LOCTEXT("NeedLayers","Select at least one data layer.");return FReply::Handled();}StatusText=FText::Format(LOCTEXT("Pending","Validated {0} data layers and {1} build/runtime options for {2} km². Exact GeoJSON selection is retained. Provider and generation modules are not connected yet; no placeholder geometry was generated."),FText::AsNumber(LayerCount),FText::AsNumber(OptionCount),FText::AsNumber(SelectedBounds.GetApproximateAreaSquareKilometers()));return FReply::Handled();}
 FReply SGeoNavMapWindow::HandleClear(){SelectedBounds=FGeoNavBounds();SelectedGeometryGeoJson.Empty();if(MapBrowser.IsValid())MapBrowser->ExecuteJavascript(TEXT("window.GeoNavClearSelection && window.GeoNavClearSelection();"));StatusText=LOCTEXT("Cleared","Selection cleared.");return FReply::Handled();}
 #undef LOCTEXT_NAMESPACE
