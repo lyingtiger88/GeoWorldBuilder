@@ -1,6 +1,6 @@
-# GeoNav Unreal Plugin (UE 5.8)
+# GeoWorldBuilder
 
-Isolated Unreal plugin development line for the GeoNav geospatial platform.
+Standalone Unreal Engine 5.8 geospatial world-building plugin repository. The plugin descriptor and C++ module names remain `GeoNav` for compatibility with the existing Unreal project integration.
 
 ## Implemented foundation
 - Window > GeoNav Map Editor tab.
